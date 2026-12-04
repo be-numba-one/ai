@@ -1,0 +1,20 @@
+[
+    {
+        "id": "kb-01",
+        "intent": "layanan",
+        "topic": "Daftar Layanan dan Estimasi Waktu",
+        "content": "Cinta Laundry menyediakan layanan: 1) Cuci setrika kiloan (estimasi 3 hari), 2) Same day kiloan (estimasi 4-5 jam selesai di hari yang sama), 3) Cuci Kemeja satuan (estimasi 2 hari). Untuk cuci sepatu dan bedcover saat ini belum memiliki daftar harga tetap dan harus ditanyakan langsung ke admin."
+    }, 
+    {
+        "id": "kb-02",
+        "intent": "Jam Operasional",
+        "topic": "Daftar Layanan dan Estimasi Waktu",
+        "content": "Cinta Laundry buka setiap hari pukul 08.00 - 20.00 WIB. Khusus layanan Same Day hanya diterima pada pukul 08.00 hingga maksimal pukul 13.00 WIB."
+    }, 
+    {
+        "id": "kb-03",
+        "intent": "Pemesanan",
+        "topic": "Daftar Layanan dan Estimasi Waktu",
+        "content": "Pelanggan baru warga sekitar dapat memesan layanan jemput laundry langsung melalui formulir pemesanan online di website Cinta Laundry dengan mengisi nama, nomor WhatsApp, alamat jemput, dan jenis layanan."
+    }
+]
