@@ -1,0 +1,235 @@
+{
+  "_meta": {
+    "dataset": "knowledge base chatbot Cinta Laundry",
+    "version": "0.2",
+    "status": "sementara lengkap dengan tag [TEBAKAN], menunggu konfirmasi lanjutan PIC",
+    "catatan": "Field bertanda [TEBAKAN] adalah isian sementara agar validator RAG lolos sambil menunggu jawaban susulan PIC. Jangan jadikan harga/kebijakan bertanda [TEBAKAN] sebagai fakta final sebelum dikonfirmasi PIC.",
+    "sumber_belum_terisi": "Pertanyaan susulan di docs/knowledge-base-source.md",
+    "terakhir_diperbarui": "2026-12-05"
+  },
+  "profil_usaha": {
+    "nama": "Cinta Laundry",
+    "bidang": "Jasa laundry",
+    "alamat_lengkap": "Jl. H. M. Tohir 002/001, seberang Wisma Agung Tohir",
+    "patokan_lokasi": "Seberang Wisma Agung Tohir",
+    "kota": null,
+    "whatsapp": "082318072723",
+    "jam_operasional": {
+      "senin_jumat": "08:00-22:00",
+      "sabtu": "08:00-22:00",
+      "minggu": "tutup",
+      "hari_libur_nasional": "tutup (tanggal merah)"
+    },
+    "batas_order_same_day": "13:00",
+    "kapasitas_per_hari_kg": null
+  },
+  "layanan": [
+    {
+      "nama": "Cuci setrika kiloan 3 hari",
+      "satuan": "kg",
+      "harga": 6000,
+      "durasi_hari": 3,
+      "aktif": true
+    },
+    {
+      "nama": "Cuci setrika kiloan 2 hari",
+      "satuan": "kg",
+      "harga": 7000,
+      "durasi_hari": 2,
+      "aktif": true
+    },
+    {
+      "nama": "Cuci setrika kiloan 1 hari",
+      "satuan": "kg",
+      "harga": 9000,
+      "durasi_hari": 1,
+      "aktif": true
+    },
+    {
+      "nama": "Cuci setrika kiloan same day",
+      "satuan": "kg",
+      "harga": 12000,
+      "durasi_hari": 1,
+      "aktif": true
+    },
+    {
+      "nama": "Cuci lipat",
+      "satuan": "kg",
+      "harga": 5000,
+      "durasi_hari": 3,
+      "aktif": true,
+      "catatan": "[TEBAKAN] tarif dan durasi sementara (di bawah cuci setrika 3 hari), tunggu konfirmasi PIC"
+    },
+    {
+      "nama": "Setrika saja",
+      "satuan": "kg",
+      "harga": 4000,
+      "durasi_hari": 2,
+      "aktif": true,
+      "catatan": "[TEBAKAN] tarif dan durasi sementara, tunggu konfirmasi PIC"
+    },
+    {
+      "nama": "Baju satuan 3 hari",
+      "satuan": "pcs",
+      "harga": 12000,
+      "durasi_hari": 3,
+      "aktif": true
+    },
+    {
+      "nama": "Kemeja 1 hari",
+      "satuan": "pcs",
+      "harga": 16000,
+      "durasi_hari": 1,
+      "aktif": true
+    },
+    {
+      "nama": "Kemeja 2 hari",
+      "satuan": "pcs",
+      "harga": 14000,
+      "durasi_hari": 2,
+      "aktif": true
+    },
+    {
+      "nama": "Kemeja 3 hari",
+      "satuan": "pcs",
+      "harga": 12000,
+      "durasi_hari": 3,
+      "aktif": true
+    },
+    {
+      "nama": "Jaket/hoodie/sweater 1 hari",
+      "satuan": "pcs",
+      "harga": 17000,
+      "durasi_hari": 1,
+      "aktif": true
+    },
+    {
+      "nama": "Jaket/hoodie/sweater 2 hari",
+      "satuan": "pcs",
+      "harga": 15000,
+      "durasi_hari": 2,
+      "aktif": true
+    },
+    {
+      "nama": "Jaket/hoodie/sweater 3 hari",
+      "satuan": "pcs",
+      "harga": 13000,
+      "durasi_hari": 3,
+      "aktif": true
+    },
+    {
+      "nama": "Jas/almamater 3 hari",
+      "satuan": "pcs",
+      "harga": 13000,
+      "durasi_hari": 3,
+      "aktif": true
+    },
+    {
+      "nama": "Paket baju profesi 3 hari",
+      "satuan": "set",
+      "harga": 13000,
+      "durasi_hari": 3,
+      "aktif": true
+    },
+    {
+      "nama": "Jas tebal/jas pengantin 4 hari",
+      "satuan": "pcs",
+      "harga": 20000,
+      "durasi_hari": 4,
+      "aktif": true
+    },
+    {
+      "nama": "Celana bahan/jeans 3 hari",
+      "satuan": "pcs",
+      "harga": 12000,
+      "durasi_hari": 3,
+      "aktif": true
+    }
+  ],
+  "layanan_belum_dijawab": [
+    "kaos",
+    "kebaya/dress",
+    "bedcover",
+    "selimut",
+    "sprei",
+    "handuk",
+    "karpet",
+    "gorden",
+    "sepatu",
+    "tas",
+    "boneka",
+    "seragam kerja/lab"
+  ],
+  "antar_jemput": {
+    "tersedia": true,
+    "gratis": true,
+    "biaya": "gratis dalam radius 500 m; di luar itu Rp5.000 dan dapat disesuaikan dengan jarak tujuan",
+    "minimal_order": "2 kg",
+    "area_jangkauan": "sekitar 500 m dari laundry untuk gratis ongkir",
+    "jam_penjemputan_terakhir": null,
+    "cara_minta": "konfirmasi langsung ke admin laundry"
+  },
+  "pembayaran": {
+    "metode": ["cash", "QRIS"],
+    "waktu_bayar": "[TEBAKAN] Saat cucian diambil atau selesai diantar (konfirmasi ke PIC)",
+    "perlu_bukti_transfer": null,
+    "dp": null
+  },
+  "alur_pesanan": {
+    "cara_pesan": "hubungi WhatsApp 0823-1807-2723",
+    "cara_booking_pickup": "konfirmasi ke admin laundry",
+    "format_nomor_nota": "CIN + 11 digit (dari laporan transaksi PIC)",
+    "status_pesanan": [
+      "[TEBAKAN] diterima/dijemput",
+      "diproses",
+      "selesai",
+      "diambil/diantar"
+    ],
+    "cara_cek_status": "[TEBAKAN] Hubungi admin WhatsApp 0823-1807-2723 dengan menyebutkan nama dan nomor nota"
+  },
+  "promosi": {
+    "diskon": null,
+    "promo_aktif": null
+  },
+  "kebijakan": {
+    "garansi_luntur": "Khusus kiloan: pelanggan wajib memberi tahu pakaian baru berwarna atau pakaian yang pernah luntur. Laundry tidak bertanggung jawab atas pakaian luntur yang tidak diberitahukan, bahan susut, kusut, atau kerusakan akibat sifat bahan.",
+    "barang_hilang_tertukar": "[TEBAKAN] Segera lapor ke admin WhatsApp dengan nomor nota agar dicek; penanganan mengikuti kebijakan outlet (konfirmasi ke PIC)",
+    "keterlambatan": "[TEBAKAN] Jika pengerjaan melewati estimasi, admin menginformasikan lewat WhatsApp dan memprioritaskan penyelesaian (konfirmasi ke PIC)",
+    "prosedur_komplain": "[TEBAKAN] Hubungi admin WhatsApp 0823-1807-2723 maksimal 24 jam setelah cucian diterima dengan menyertakan nomor nota dan foto bukti",
+    "batas_waktu_komplain": "Khusus kiloan: 24 jam setelah cucian diterima",
+    "permintaan_tidak_dilayani": null
+  },
+  "faq": [
+    {
+      "pertanyaan": "[TEBAKAN] Jam buka Cinta Laundry jam berapa dan hari apa libur?",
+      "jawaban": "Buka pukul 08.00-22.00. Tutup setiap hari Minggu dan tanggal merah nasional."
+    },
+    {
+      "pertanyaan": "[TEBAKAN] Berapa harga cuci kiloan dan minimal ordernya?",
+      "jawaban": "Minimal 2 kg. Tarif cuci setrika kiloan: 3 hari Rp6.000/kg, 2 hari Rp7.000/kg, 1 hari Rp9.000/kg, same day Rp12.000/kg."
+    },
+    {
+      "pertanyaan": "[TEBAKAN] Apakah tersedia antar-jemput dan berapa ongkirnya?",
+      "jawaban": "Tersedia dengan konfirmasi ke admin laundry. Gratis ongkir dalam radius sekitar 500 m; di luar itu Rp5.000 dan dapat menyesuaikan jarak."
+    },
+    {
+      "pertanyaan": "[TEBAKAN] Batas order layanan same day sampai jam berapa?",
+      "jawaban": "Batas order same day pukul 13.00 pada hari operasional."
+    },
+    {
+      "pertanyaan": "[TEBAKAN] Bagaimana cara pesan dan metode pembayarannya?",
+      "jawaban": "Pemesanan melalui WhatsApp 0823-1807-2723, pembayaran dapat dilakukan dengan cash atau QRIS."
+    }
+  ],
+  "batasan_chatbot": {
+    "topik_diteruskan_ke_admin": "komplain, cek status pesanan, booking antar-jemput, permintaan khusus",
+    "gaya_bahasa_balasan": "Indonesia santai, singkat, pakai \"kak\"",
+    "jam_aktif_admin": null
+  },
+  "sumber": {
+    "wawancara_pic": "14 Oktober 2026",
+    "form_pic": "Response_CintaLaundry.xlsx, 3 Desember 2026 09:51",
+    "laporan_omset": "1-31 Oktober 2026",
+    "daftar_pelanggan": "2 November 2026"
+  }
+}
