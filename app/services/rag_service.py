@@ -35,20 +35,14 @@ def index_knowledge_base(kb_path: str = "data/kb.json"):
     collection.upsert(ids=ids, documents=documents, metadatas=metadatas, embeddings=embeddings)
 
 def generate_rag_reply(message: str, intent: str, confidence: float) -> tuple[str, str]:
-    """Menghasilkan (answer, action) berdasarkan intent dan pencarian RAG."""
-    if intent == "out_of_scope":
-        return (
-            "Maaf Kak, saya asisten virtual Cinta Laundry yang hanya bisa membantu seputar layanan, harga, jam operasional, dan pemesanan laundry ya.",
-            "answer"
-        )
-
+    """Menghasilkan (answer, action) berdasarkan 8 label intent dan pencarian RAG."""
     if intent == "pemesanan":
         return (
             "Silakan isi formulir pemesanan online di halaman ini ya Kak untuk menjadwalkan penjemputan laundry.",
             "open_order_form"
         )
 
-    if intent in ["komplain", "status_pesanan"] or confidence < 0.65:
+    if intent in ["komplain", "status_pesanan"] or (confidence < 0.65 and intent != "sapaan_umum"):
         return (
             "Untuk keluhan atau pengecekan detail pesanan, silakan hubungi admin Cinta Laundry secara langsung agar segera dibantu ya Kak.",
             "escalate_admin"
@@ -64,11 +58,12 @@ def generate_rag_reply(message: str, intent: str, confidence: float) -> tuple[st
         "Kamu adalah asisten customer service ramah untuk UMKM 'Cinta Laundry'. "
         "Jawab pertanyaan pelanggan HANYA berdasarkan KONTEKS berikut. "
         "Aturan ketat: "
-        "1. Jangan mengarang harga atau layanan yang tidak ada di konteks. "
-        "2. Jika pelanggan menanyakan layanan yang belum ada harganya (seperti cuci sepatu atau bedcover) atau informasi tidak tersedia di konteks, "
+        "1. Jika pelanggan hanya menyapa (halo, selamat pagi, terima kasih), balas sapaan dengan ramah dan tawarkan bantuan seputar layanan Cinta Laundry. "
+        "2. Jangan mengarang harga atau layanan yang tidak ada di konteks. "
+        "3. Jika pelanggan menanyakan layanan yang belum ada harganya (seperti cuci sepatu atau bedcover) atau informasi tidak tersedia di konteks, "
         "jawab dengan sopan bahwa informasi tersebut belum tersedia dan akhiri jawaban dengan kata kunci [ESCALATE]. "
-        "3. Tolak dengan sopan jika pertanyaan di luar topik laundry. "
-        "4. Gunakan bahasa Indonesia yang santai, sopan, dan ringkas (maksimal 3 kalimat).\n\n"
+        "4. Tolak dengan sopan jika pertanyaan di luar topik laundry. "
+        "5. Gunakan bahasa Indonesia yang santai, sopan, dan ringkas (maksimal 3 kalimat).\n\n"
         f"KONTEKS:\n{context_text}"
     )
 

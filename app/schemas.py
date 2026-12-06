@@ -1,14 +1,27 @@
-from pydantic import BaseModel, Field
 from typing import Literal, Optional
+from pydantic import BaseModel, Field
+
+IntentLabel = Literal[
+    "pemesanan",
+    "status_pesanan",
+    "harga",
+    "layanan",
+    "jam_operasional",
+    "lokasi",
+    "komplain",
+    "sapaan_umum",
+]
+
+ActionLabel = Literal["answer", "open_order_form", "escalate_admin"]
 
 class ChatRequest(BaseModel):
-    message: str = Field(..., min_length=1, description="Pesan dari pelanggan")
-    session_id: Optional[str] = Field(default=None, description="ID sesi percakapan")
+    message: str = Field(..., min_length=1, max_length=500)
+
 
 class ChatResponse(BaseModel):
-    intent: str
+    intent: IntentLabel
     confidence: float
-    action: Literal["answer", "open_order_form", "escalate_admin"]
+    action: ActionLabel
     answer: str
 
 class PredictTimeRequest(BaseModel):
