@@ -5,7 +5,7 @@ from google import genai
 from google.genai import types
 
 chroma_client = chromadb.PersistentClient(path="./chroma_db")
-collection = chroma_client.get_or_create_collection(name="cinta_laundry_kb")
+collection = chroma_client.get_or_create_collection(name="cinta_laundry_kb", embedding_function=None)
 
 def get_embeddings(texts: list[str]) -> list[list[float]]:
     """Mengubah teks menjadi vektor menggunakan Gemini Embedding API (tanpa PyTorch lokal)."""
