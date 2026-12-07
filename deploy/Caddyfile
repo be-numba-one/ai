@@ -23,6 +23,16 @@
 		reverse_proxy 127.0.0.1:3122
 	}
 
+	@be host backend-cinta.labpsiug.my.id
+	handle @be {
+		reverse_proxy 127.0.0.1:3123
+	}
+
+	@fe host cinta.labpsiug.my.id
+	handle @fe {
+		reverse_proxy 127.0.0.1:3124
+	}
+
 	handle {
 		respond "Not Found" 404
 	}

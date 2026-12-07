@@ -3,6 +3,7 @@ venv/
 .env
 __pycache__/
 chroma_db/
-models/
+models/*
+!models/best_intent_model.joblib
 .vscode/
 .serena/

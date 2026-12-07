@@ -11,6 +11,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
 COPY data ./data
+COPY models ./models
+COPY text_normalize.py ./
 
 RUN useradd -m appuser \
     && mkdir -p /app/chroma_db /app/models \
