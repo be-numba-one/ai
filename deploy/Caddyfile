@@ -1,0 +1,29 @@
+{
+	admin off
+	auto_https off
+}
+
+:4181 {
+	bind 127.0.0.1
+
+	log {
+		output file /home/programmer/cinta-laundry-ai/logs/caddy-access.log {
+			roll_size 10mb
+			roll_keep 3
+		}
+	}
+
+	@ai host api-cinta.labpsiug.my.id
+	handle @ai {
+		@docs path /docs /docs/* /openapi.json /redoc /redoc/*
+		handle @docs {
+			respond "Not Found" 404
+		}
+
+		reverse_proxy 127.0.0.1:3122
+	}
+
+	handle {
+		respond "Not Found" 404
+	}
+}

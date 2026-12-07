@@ -1,12 +1,14 @@
 import json
 import os
+from pathlib import Path
 import chromadb
 from google import genai
 from google.genai import types
 
-KB_PATH = os.path.join("data", "kb.json")
+BASE_DIR = Path(__file__).resolve().parents[2]
+KB_PATH = str(BASE_DIR / "data" / "kb.json")
 
-chroma_client = chromadb.PersistentClient(path="./chroma_db")
+chroma_client = chromadb.PersistentClient(path=os.getenv("CHROMA_DIR", str(BASE_DIR / "chroma_db")))
 collection = chroma_client.get_or_create_collection(
     name="cinta_laundry_kb",
     embedding_function=None

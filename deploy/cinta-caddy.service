@@ -1,0 +1,13 @@
+[Unit]
+Description=Cinta Laundry Caddy reverse proxy (loopback)
+After=cinta-laundry-ai.service
+Wants=cinta-laundry-ai.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/caddy run --config %h/cinta-laundry-ai/Caddyfile --adapter caddyfile
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=default.target

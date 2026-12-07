@@ -1,11 +1,48 @@
 import json
+import logging
 import os
+import re
+from pathlib import Path
 import joblib
 
-MODEL_PATH = os.path.join("models", "best_intent_model.joblib")
-KB_PATH = os.path.join("data", "kb.json")
+BASE_DIR = Path(__file__).resolve().parents[2]
+MODEL_PATH = str(BASE_DIR / "models" / "best_intent_model.joblib")
+KB_PATH = str(BASE_DIR / "data" / "kb.json")
 
-intent_model = joblib.load(MODEL_PATH) if os.path.exists(MODEL_PATH) else None
+logger = logging.getLogger(__name__)
+
+# Identical to normalize_text in data-science/src/train_baseline.py.
+# The shipped joblib pipeline was pickled in a notebook/__main__ context and
+# references __main__.normalize_text, so it must be injected before load.
+SLANG_MAP = {
+    "brp": "berapa", "brpa": "berapa", "bbrp": "berapa",
+    "saia": "saya", "gw": "saya", "gue": "saya", "sy": "saya",
+    "blom": "belum", "blm": "belum",
+    "gak": "tidak", "ga": "tidak", "nggak": "tidak", "enggak": "tidak", "gk": "tidak",
+    "yg": "yang", "utk": "untuk", "dgn": "dengan",
+    "pesen": "pesan", "nyampe": "sampai", "sampe": "sampai",
+    "deket": "dekat", "malem": "malam", "hrg": "harga", "ongkos": "ongkir",
+    "mink": "min", "kakk": "kak", "kakak": "kak", "ka": "kak",
+    "hallo": "halo", "asselamualaikum": "assalamualaikum",
+    "punia": "punya", "pingin": "ingin", "pengen": "ingin",
+    "udah": "sudah", "udh": "sudah", "dapet": "dapat",
+}
+
+
+def normalize_text(text: str) -> str:
+    """Normalisasi huruf kecil, tanda baca, dan singkatan chat Indonesia."""
+    cleaned = re.sub(r"[^a-z0-9\s]", " ", str(text).lower())
+    return " ".join(SLANG_MAP.get(tok, tok) for tok in cleaned.split())
+
+
+try:
+    import __main__ as _main_module
+
+    _main_module.normalize_text = normalize_text
+    intent_model = joblib.load(MODEL_PATH) if os.path.exists(MODEL_PATH) else None
+except Exception:
+    logger.warning("Gagal memuat model intent, fallback ke aturan kata kunci", exc_info=True)
+    intent_model = None
 
 VALID_INTENTS = {
     "pemesanan",

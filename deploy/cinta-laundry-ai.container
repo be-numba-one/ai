@@ -1,0 +1,21 @@
+[Unit]
+Description=Cinta Laundry AI service
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+Image=localhost/cinta-laundry-ai:latest
+ContainerName=cinta-laundry-ai
+PublishPort=127.0.0.1:3122:8000
+PublishPort=100.106.12.0:3122:8000
+Volume=/home/programmer/cinta-laundry-ai/chroma_db:/app/chroma_db:Z
+Volume=/home/programmer/cinta-laundry-ai/models:/app/models:ro,Z
+EnvironmentFile=/home/programmer/cinta-laundry-ai/.env
+Environment=CHROMA_DIR=/app/chroma_db
+
+[Service]
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

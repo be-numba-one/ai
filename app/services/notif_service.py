@@ -4,7 +4,7 @@ from google.genai import types
 
 def generate_pickup_notification(customer_name: str, order_id: str, service: str, total_price: int | None) -> str:
     client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
-    price_info = f"Total tagihan: Rp{total_price:,}." if total_price else "Silakan konfirmasi total tagihan ke admin."
+    price_info = f"Total tagihan: Rp{total_price:,}." if total_price is not None else "Silakan konfirmasi total tagihan ke admin."
 
     prompt = (
         f"Buatkan 1 pesan WhatsApp singkat, ramah, dan siap kirim untuk pelanggan Cinta Laundry dengan detail:\n"

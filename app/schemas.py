@@ -39,7 +39,7 @@ class NotificationRequest(BaseModel):
     order_id: str
     service: str
     status: str
-    total_price: Optional[str] = None
+    total_price: Optional[int] = Field(default=None, ge=0)
 
 class NotificationResponse(BaseModel):
     message: str

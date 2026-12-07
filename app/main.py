@@ -1,5 +1,6 @@
 import os
 import logging
+from contextlib import asynccontextmanager
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Depends, Security
 from fastapi.security.api_key import APIKeyHeader
@@ -19,7 +20,13 @@ load_dotenv()
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-app = FastAPI(title="Cinta Laundry AI Service", version="1.1.0")
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    index_knowledge_base()
+    yield
+
+
+app = FastAPI(title="Cinta Laundry AI Service", version="1.1.0", lifespan=lifespan)
 
 # 1. Batasi CORS berdasarkan environment variable
 raw_origins = os.getenv("ALLOWED_ORIGINS", "http://localhost:3000,http://localhost:5173,http://localhost:5000")
@@ -39,14 +46,12 @@ api_key_header = APIKeyHeader(name=API_KEY_NAME, auto_error=False)
 
 def verify_api_key(api_key: str = Security(api_key_header)):
     expected_key = os.getenv("SERVICE_API_KEY")
-    # Jika SERVICE_API_KEY diisi di .env / cloud, wajib cocok dengan header X-API-Key
-    if expected_key and api_key != expected_key:
+    if not expected_key:
+        logger.error("SERVICE_API_KEY belum dikonfigurasi; menolak request")
+        raise HTTPException(status_code=503, detail="Layanan belum dikonfigurasi.")
+    if api_key != expected_key:
         raise HTTPException(status_code=401, detail="Unauthorized: Invalid or missing X-API-Key")
     return api_key
-
-@app.on_event("startup")
-def startup_event():
-    index_knowledge_base()
 
 @app.get("/", include_in_schema=False)
 def root():
