@@ -1,0 +1,110 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Pytest (Python 3.12)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GEMINI_API_KEY: dummy-gemini-key
+      SERVICE_API_KEY: test-service-key
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Run tests
+        run: pytest -q
+
+  container:
+    name: Container build and smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -t cinta-laundry-ai:ci .
+
+      - name: Smoke test (dummy env, no Gemini calls)
+        run: |
+          docker run -d --name cinta-ci \
+            -e SERVICE_API_KEY=test-service-key \
+            -e GEMINI_API_KEY=dummy-gemini-key \
+            -p 127.0.0.1:18000:8000 \
+            cinta-laundry-ai:ci
+          for i in $(seq 1 30); do
+            if curl -fs http://127.0.0.1:18000/health >/dev/null; then
+              echo "health OK"
+              break
+            fi
+            if [ "$i" = "30" ]; then
+              echo "health check failed; container logs:"
+              docker logs cinta-ci
+              exit 1
+            fi
+            sleep 2
+          done
+          echo "unauthorized chat (expect 401):"
+          curl -s -o /dev/null -w '%{http_code}\n' -X POST \
+            http://127.0.0.1:18000/chat \
+            -H 'Content-Type: application/json' -d '{"message":"halo"}'
+          echo "authorized predict-time (expect estimated_hours=72):"
+          curl -s -X POST http://127.0.0.1:18000/predict-time \
+            -H "X-API-Key: test-service-key" \
+            -H 'Content-Type: application/json' \
+            -d '{"service":"cuci setrika kiloan 3 hari","weight_kg":4,"active_orders_count":4}'
+          echo
+          docker rm -f cinta-ci
+
+  caddy:
+    name: Validate Caddyfile
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: caddy validate
+        run: |
+          docker run --rm \
+            -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" \
+            caddy:2 \
+            caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+
+  secret-scan:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
