@@ -1,37 +1,82 @@
+import json
 import os
 import joblib
 
-INTENT_MODEL_PATH = "models/best_intent_model.joblib"
-TIME_MODEL_PATH = "models/time_estimation_model.joblib"
+MODEL_PATH = os.path.join("models", "best_intent_model.joblib")
+KB_PATH = os.path.join("data", "kb.json")
+
+intent_model = joblib.load(MODEL_PATH) if os.path.exists(MODEL_PATH) else None
+
+VALID_INTENTS = {
+    "pemesanan",
+    "status_pesanan",
+    "harga",
+    "layanan",
+    "jam_operasional",
+    "lokasi",
+    "komplain",
+    "sapaan_umum",
+}
+
 
 def predict_intent(text: str) -> tuple[str, float]:
-    # Jika model .joblib dari Ramzy sudah ditaruh di folder models/, otomatis dipakai
-    if os.path.exists(INTENT_MODEL_PATH):
-        model = joblib.load(INTENT_MODEL_PATH)
-        intent = str(model.predict([text])[0])
-        confidence = float(max(model.predict_proba([text])[0])) if hasattr(model, "predict_proba") else 0.90
-        return intent, round(confidence, 2)
+    """Memprediksi intent dari 8 label resmi kontrak API."""
+    if intent_model is not None:
+        pred = str(intent_model.predict([text])[0])
+        proba = float(max(intent_model.predict_proba([text])[0]))
+        if pred in VALID_INTENTS:
+            return pred, round(proba, 4)
 
-    # Fallback rule-based sementara sebelum .joblib masuk
     msg = text.lower()
-    if any(k in msg for k in ["status pesanan", "cek pesanan", "sudah selesai", "belum selesai", "lacak", "progress"]):
+
+    if any(k in msg for k in ["status", "cek pesanan", "sudah selesai", "udah selesai", "sampai mana", "progres", "lacak", "nota"]):
         return "status_pesanan", 0.85
-    if any(k in msg for k in ["mau pesan", "order", "booking", "jemput cucian", "antar jemput", "laundry sekarang"]):
-        return "pemesanan", 0.85
-    if any(k in msg for k in ["komplain", "rusak", "hilang", "luntur", "kecewa", "telat"]):
+    if any(k in msg for k in ["komplain", "keluhan", "kecewa", "rusak", "hilang", "luntur", "telat", "lama banget", "bau", "tertukar"]):
         return "komplain", 0.85
-    if any(k in msg for k in ["harga", "tarif", "biaya", "jam buka", "lokasi", "alamat", "same day", "layanan"]):
-        return "tanya_layanan", 0.85
-    return "tanya_umum", 0.70
+    if any(k in msg for k in ["pesan", "order", "jemput", "pickup", "booking", "mau nyuci", "laundry dong", "antar jemput"]):
+        return "pemesanan", 0.85
+    if any(k in msg for k in ["jam", "buka", "tutup", "operasional", "hari apa", "minggu", "libur", "tanggal merah"]):
+        return "jam_operasional", 0.85
+    if any(k in msg for k in ["lokasi", "alamat", "dimana", "di mana", "maps", "daerah", "cabang", "tempat", "patokan", "wisma"]):
+        return "lokasi", 0.85
+    if any(k in msg for k in ["harga", "tarif", "biaya", "berapa", "ongkir", "per kilo", "perkilo", "minimal"]):
+        return "harga", 0.85
+    if any(k in msg for k in ["layanan", "cuci", "setrika", "sepatu", "bedcover", "karpet", "dry clean", "express", "kilat", "same day", "kiloan", "satuan", "kemeja", "jaket", "jas"]):
+        return "layanan", 0.85
 
-def predict_completion_hours(service: str, weight_kg: float, same_day: bool, active_orders: int) -> float:
-    if os.path.exists(TIME_MODEL_PATH):
-        model = joblib.load(TIME_MODEL_PATH)
-        pred = model.predict([[weight_kg, int(same_day), active_orders]])[0]
-        return round(float(pred), 1)
+    return "sapaan_umum", 0.80
 
-    if same_day or "same day" in service.lower():
-        return 4.5
-    if "kemeja" in service.lower():
-        return 48.0
-    return 72.0
+
+def predict_completion_hours(
+    service: str,
+    weight_kg: float = 1.0,
+    same_day: bool = False,
+    active_orders: int = 0,
+) -> int:
+    """Menghitung estimasi durasi pengerjaan (jam) berdasarkan durasi_hari di data/kb.json dan antrean aktif."""
+    svc_lower = service.lower().strip()
+
+    if same_day or "same day" in svc_lower:
+        return 8
+
+    queue_hours = (active_orders // 5) * 6 if active_orders > 0 else 0
+    extra_hours = (12 if weight_kg > 10 else 0) + queue_hours
+
+    if os.path.exists(KB_PATH):
+        with open(KB_PATH, "r", encoding="utf-8") as f:
+            kb_data = json.load(f)
+        for item in kb_data.get("layanan", []):
+            if item.get("nama", "").lower().strip() == svc_lower:
+                durasi_hari = int(item.get("durasi_hari", 3))
+                return (durasi_hari * 24) + extra_hours
+
+    if "1 hari" in svc_lower or "kilat" in svc_lower or "express" in svc_lower:
+        base_hours = 24
+    elif "2 hari" in svc_lower:
+        base_hours = 48
+    elif "4 hari" in svc_lower:
+        base_hours = 96
+    else:
+        base_hours = 72
+
+    return base_hours + extra_hours
