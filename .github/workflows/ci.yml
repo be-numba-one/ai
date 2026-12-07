@@ -51,6 +51,8 @@ jobs:
         run: docker build -f Containerfile -t cinta-laundry-ai:ci .
 
       - name: Smoke test (dummy env, no Gemini calls)
+        env:
+          TEST_API_KEY: test-service-key
         run: |
           docker run -d --name cinta-ci \
             -e SERVICE_API_KEY=test-service-key \
@@ -75,7 +77,7 @@ jobs:
             -H 'Content-Type: application/json' -d '{"message":"halo"}'
           echo "authorized predict-time (expect estimated_hours=72):"
           curl -s -X POST http://127.0.0.1:18000/predict-time \
-            -H "X-API-Key: test-service-key" \
+            -H "X-API-Key: $TEST_API_KEY" \
             -H 'Content-Type: application/json' \
             -d '{"service":"cuci setrika kiloan 3 hari","weight_kg":4,"active_orders_count":4}'
           echo
