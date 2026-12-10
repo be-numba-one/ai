@@ -173,3 +173,11 @@ Sesuai ketentuan **Peraturan Umum Capstone Project** dan **Kode Etik Asah** pada
 * **Orisinalitas & Pengerjaan Mandiri Tim:** Seluruh alur sistem, kode pelatihan model klasifikasi intent (`FeatureUnion` + `LogisticRegression`), penyusunan basis pengetahuan (*knowledge base*) operasional UMKM *Cinta Laundry*, serta integrasi layanan REST API FastAPI dirancang dan dibangun secara mandiri oleh tim pengembang A26-CS199 tanpa melibatkan pihak eksternal maupun menyalin penuh repositori pihak lain.
 * **Peran AI Generatif dalam Solusi Produk (Main Quest & Side Quest):** Sesuai ketentuan *Checklist Tech Stack Gen AI*, model AI utama klasifikasi intent dilatih sendiri menggunakan dataset tim Data Science, sedangkan API model generatif proprietary (**Google Gemini**) digunakan khusus sebagai komponen *generation* pada fitur tambahan berbasis RAG untuk menyusun draf balasan pelanggan yang kontekstual.
 * **Pemanfaatan Asisten AI Selama Pengembangan:** Perangkat bantu berbasis *Large Language Model* (LLM) dimanfaatkan secara terbatas dan bertanggung jawab sebagai alat bantu referensi (*coding assistant*) untuk pengecekan sintaks, perancangan struktur *prompt guardrail*, dan penyusunan dokumentasi teknis. Seluruh kode, eksperimen, validasi data latih/uji, serta pengujian metrik evaluasi telah dipahami, dimodifikasi, dan diverifikasi sepenuhnya oleh tim.
+
+## Kontrak API & Dokumentasi Interaktif (Swagger / OpenAPI)
+- **Kontrak API Resmi:** [`docs/API_CONTRACT.md`](docs/API_CONTRACT.md)
+- **Swagger UI (Coba Langsung):** https://api-cinta.zuxler.my.id/docs (lokal: `http://127.0.0.1:8000/docs`)
+- **ReDoc:** https://api-cinta.zuxler.my.id/redoc
+- **OpenAPI Schema JSON:** https://api-cinta.zuxler.my.id/openapi.json
+
+Untuk menguji endpoint terlindungi langsung dari Swagger UI, klik tombol **Authorize** lalu masukkan nilai `SERVICE_API_KEY`.
