@@ -1,0 +1,12 @@
+[Unit]
+Description=Cek auto-deploy AI Cinta Laundry tiap 5 menit
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+RandomizedDelaySec=30
+Persistent=true
+Unit=cinta-ai-autodeploy.service
+
+[Install]
+WantedBy=timers.target

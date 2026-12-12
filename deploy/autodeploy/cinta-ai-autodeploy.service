@@ -1,0 +1,19 @@
+[Unit]
+Description=Cinta Laundry AI auto-deploy (GHCR digest, podman)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Environment=CINTA_FE_IMAGE=ghcr.io/be-numba-one/ai
+Environment=CINTA_FE_LOCAL_TAG=localhost/cinta-laundry-ai:latest
+Environment=CINTA_FE_UNIT=cinta-laundry-ai.service
+Environment=CINTA_HEALTH_URL=http://127.0.0.1:4181/health
+Environment=CINTA_HEALTH_HOST=api-cinta.zuxler.my.id
+Environment=CINTA_HEALTH_REQUIRE_CSP=0
+Environment=CINTA_HEALTH_RETRIES=40
+Environment=CINTA_STATE_PREFIX=ai
+ExecStart=/usr/bin/python3 %h/.local/bin/cinta-pull-deploy.py
+
+[Install]
+WantedBy=default.target
