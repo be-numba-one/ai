@@ -19,9 +19,24 @@ class ChatRequest(BaseModel):
 
 
 class ChatResponse(BaseModel):
-    intent: IntentLabel
+    intent: Literal[
+        "pemesanan",
+        "status_pesanan",
+        "harga",
+        "layanan",
+        "jam_operasional",
+        "lokasi",
+        "komplain",
+        "sapaan_umum",
+        "out_of_scope",
+    ]
     confidence: float
-    action: ActionLabel
+    action: Literal[
+        "answer",
+        "open_order_form",
+        "escalate_admin",
+        "reject_out_of_scope",
+    ]
     answer: str
 
 class PredictTimeRequest(BaseModel):
