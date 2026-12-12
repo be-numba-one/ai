@@ -82,3 +82,54 @@ def test_chat_rag_fallback_intents(user_message: str, expected_intent: str):
 def test_chat_message_max_length_validation():
     res = client.post("/chat", json={"message": "a" * 501}, headers=HEADERS)
     assert res.status_code == 422
+    
+def test_chat_empty_message_validation():
+    res = client.post("/chat", json={"message": ""}, headers=HEADERS)
+    assert res.status_code == 422
+    assert "Input tidak valid" in res.json()["detail"]
+
+
+def test_chat_gemini_quota_exceeded_graceful():
+    with (
+        patch("app.main.predict_intent", return_value=("harga", 0.95)),
+        patch("app.services.rag_service.get_embeddings", side_effect=Exception("429 RESOURCE_EXHAUSTED: quota exceeded")),
+    ):
+        res = client.post("/chat", json={"message": "berapa harga cuci kiloan?"}, headers=HEADERS)
+        assert res.status_code == 200
+        data = res.json()
+        assert data["action"] == "escalate_admin"
+        assert "kuota" in data["answer"].lower()
+        assert "0823-1807-2723" in data["answer"]
+
+
+def test_chat_gemini_timeout_graceful():
+    from concurrent.futures import TimeoutError as FuturesTimeoutError
+
+    with (
+        patch("app.main.predict_intent", return_value=("jam_operasional", 0.95)),
+        patch("app.services.rag_service.get_embeddings", side_effect=FuturesTimeoutError()),
+    ):
+        res = client.post("/chat", json={"message": "jam buka laundry jam berapa?"}, headers=HEADERS)
+        assert res.status_code == 200
+        data = res.json()
+        assert data["action"] == "escalate_admin"
+        assert "lambat" in data["answer"].lower()
+
+
+def test_generate_notification_fallback_on_ai_error():
+    with patch("app.services.notif_service._call_gemini_notification", side_effect=Exception("429 quota exceeded")):
+        res = client.post(
+            "/generate-notification",
+            json={
+                "customer_name": "Budi",
+                "order_id": "CIN20261210001",
+                "service": "Cuci setrika kiloan 3 hari",
+                "status": "selesai",
+                "total_price": 24000,
+            },
+            headers=HEADERS,
+        )
+        assert res.status_code == 200
+        msg = res.json()["message"]
+        assert "Budi" in msg
+        assert "CIN20261210001" in msg

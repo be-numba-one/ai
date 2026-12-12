@@ -1,18 +1,32 @@
 import json
+import logging
 import os
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError
 from pathlib import Path
 import chromadb
 from google import genai
 from google.genai import types
 
+logger = logging.getLogger(__name__)
+
 BASE_DIR = Path(__file__).resolve().parents[2]
 KB_PATH = str(BASE_DIR / "data" / "kb.json")
+AI_TIMEOUT_SECONDS = int(os.getenv("AI_TIMEOUT_SECONDS", "15"))
 
 chroma_client = chromadb.PersistentClient(path=os.getenv("CHROMA_DIR", str(BASE_DIR / "chroma_db")))
 collection = chroma_client.get_or_create_collection(
     name="cinta_laundry_kb",
     embedding_function=None
 )
+
+
+def _run_with_timeout(fn, *args, timeout: int = AI_TIMEOUT_SECONDS):
+    executor = ThreadPoolExecutor(max_workers=1)
+    future = executor.submit(fn, *args)
+    try:
+        return future.result(timeout=timeout)
+    finally:
+        executor.shutdown(wait=False, cancel_futures=True)
 
 
 def get_embeddings(texts: list[str]) -> list[list[float]]:
@@ -24,11 +38,36 @@ def get_embeddings(texts: list[str]) -> list[list[float]]:
     return [emb.values for emb in response.embeddings]
 
 
+def _call_gemini_rag(message: str, context_text: str) -> str:
+    client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
+    system_instruction = (
+        "Kamu adalah asisten customer service ramah untuk UMKM 'Cinta Laundry'. "
+        "Jawab pertanyaan pelanggan HANYA berdasarkan KONTEKS berikut. "
+        "Aturan ketat: "
+        "1. Gunakan bahasa Indonesia yang santai, sopan, singkat (maksimal 3 kalimat), dan selalu sapa dengan sebutan 'Kak'. "
+        "2. Jika pelanggan hanya menyapa (halo, selamat pagi, terima kasih), balas sapaan dengan ramah dan tawarkan bantuan seputar layanan Cinta Laundry. "
+        "3. Jangan pernah menampilkan tag mentah '[TEBAKAN]' ke pelanggan; jika informasi bertanda sementara, sampaikan secara natural bahwa harga/kebijakan tersebut bersifat estimasi dan dapat dikonfirmasi ke admin WhatsApp 0823-1807-2723. "
+        "4. Jika pelanggan menanyakan layanan yang belum tersedia harganya (seperti kaos, kebaya/dress, bedcover, selimut, sprei, handuk, karpet, gorden, sepatu, tas, boneka, seragam kerja/lab) atau informasi tidak ada di konteks, "
+        "jawab dengan sopan bahwa tarif/informasi layanan tersebut belum tersedia dan arahkan ke admin WhatsApp 0823-1807-2723, lalu akhiri jawaban dengan kata kunci [ESCALATE]. "
+        "5. Tolak dengan sopan jika pertanyaan di luar topik laundry.\n\n"
+        f"KONTEKS:\n{context_text}"
+    )
+
+    response = client.models.generate_content(
+        model="gemini-3.5-flash-lite",
+        contents=message,
+        config=types.GenerateContentConfig(
+            system_instruction=system_instruction,
+            temperature=0.2
+        )
+    )
+    return response.text.strip()
+
+
 def _build_kb_chunks(kb: dict) -> list[str]:
     """Mengubah struktur nested kb.json v0.2 menjadi potongan teks siap-indeks."""
     chunks: list[str] = []
 
-    # 1. Profil usaha, lokasi, kontak, & jam operasional
     profil = kb.get("profil_usaha", {})
     jam = profil.get("jam_operasional", {})
     chunks.append(
@@ -42,7 +81,6 @@ def _build_kb_chunks(kb: dict) -> list[str]:
         f"Batas maksimal order layanan same day adalah pukul {profil.get('batas_order_same_day', '13:00')}."
     )
 
-    # 2. Daftar layanan & tarif aktif
     layanan_lines = []
     for item in kb.get("layanan", []):
         if not item.get("aktif", True):
@@ -55,7 +93,6 @@ def _build_kb_chunks(kb: dict) -> list[str]:
     if layanan_lines:
         chunks.append("Daftar Layanan dan Tarif Cinta Laundry:\n" + "\n".join(layanan_lines))
 
-    # 3. Layanan yang belum tersedia / belum dijawab
     belum_dijawab = kb.get("layanan_belum_dijawab", [])
     if belum_dijawab:
         chunks.append(
@@ -64,7 +101,6 @@ def _build_kb_chunks(kb: dict) -> list[str]:
             + ". Jika pelanggan menanyakan item-item ini, arahkan ke admin WhatsApp 0823-1807-2723."
         )
 
-    # 4. Antar-jemput & ongkir
     aj = kb.get("antar_jemput", {})
     if aj:
         chunks.append(
@@ -73,7 +109,6 @@ def _build_kb_chunks(kb: dict) -> list[str]:
             f"Cara permintaan antar-jemput: {aj.get('cara_minta', 'konfirmasi langsung ke admin laundry')}."
         )
 
-    # 5. Pembayaran & alur pesanan
     bayar = kb.get("pembayaran", {})
     alur = kb.get("alur_pesanan", {})
     metode_str = ", ".join(bayar.get("metode", ["cash", "QRIS"]))
@@ -84,7 +119,6 @@ def _build_kb_chunks(kb: dict) -> list[str]:
         f"Untuk cek status pesanan, hubungi admin WhatsApp 0823-1807-2723 dengan menyebutkan nama dan nomor nota."
     )
 
-    # 6. Kebijakan & garansi
     kebijakan = kb.get("kebijakan", {})
     chunks.append(
         f"Kebijakan & Garansi Cinta Laundry: "
@@ -93,7 +127,6 @@ def _build_kb_chunks(kb: dict) -> list[str]:
         f"dengan menyertakan nomor nota dan foto bukti ke WhatsApp admin 0823-1807-2723."
     )
 
-    # 7. FAQ
     for idx, faq_item in enumerate(kb.get("faq", []), start=1):
         pertanyaan = faq_item.get("pertanyaan", "").replace("[TEBAKAN]", "").strip()
         jawaban = faq_item.get("jawaban", "").replace("[TEBAKAN]", "").strip()
@@ -118,17 +151,19 @@ def index_knowledge_base() -> None:
     if not chunks:
         return
 
-    existing = collection.get()
-    if existing and existing.get("ids"):
-        collection.delete(ids=existing["ids"])
-
-    embeddings = get_embeddings(chunks)
-    ids = [f"kb_chunk_{i}" for i in range(len(chunks))]
-    collection.add(documents=chunks, embeddings=embeddings, ids=ids)
+    try:
+        embeddings = _run_with_timeout(get_embeddings, chunks, timeout=30)
+        existing = collection.get()
+        if existing and existing.get("ids"):
+            collection.delete(ids=existing["ids"])
+        ids = [f"kb_chunk_{i}" for i in range(len(chunks))]
+        collection.add(documents=chunks, embeddings=embeddings, ids=ids)
+    except Exception as exc:
+        logger.warning("Gagal mengindeks ulang knowledge base saat startup (menggunakan indeks lama jika ada): %s", exc)
 
 
 def generate_rag_reply(message: str, intent: str, confidence: float) -> tuple[str, str]:
-    """Menghasilkan (answer, action) berdasarkan 8 label intent dan pencarian RAG."""
+    """Menghasilkan (answer, action) berdasarkan 8 label intent, pencarian RAG, dan fallback kegagalan AI."""
     if intent == "pemesanan":
         return (
             "Silakan isi formulir pemesanan online di halaman ini ya Kak untuk menjadwalkan penjemputan, atau hubungi admin WhatsApp 0823-1807-2723.",
@@ -141,35 +176,31 @@ def generate_rag_reply(message: str, intent: str, confidence: float) -> tuple[st
             "escalate_admin"
         )
 
-    query_vec = get_embeddings([message])
-    results = collection.query(query_embeddings=query_vec, n_results=3)
-    context_docs = results["documents"][0] if results["documents"] else []
-    context_text = "\n\n".join(context_docs)
-
-    client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
-    system_instruction = (
-        "Kamu adalah asisten customer service ramah untuk UMKM 'Cinta Laundry'. "
-        "Jawab pertanyaan pelanggan HANYA berdasarkan KONTEKS berikut. "
-        "Aturan ketat: "
-        "1. Gunakan bahasa Indonesia yang santai, sopan, singkat (maksimal 3 kalimat), dan selalu sapa dengan sebutan 'Kak'. "
-        "2. Jika pelanggan hanya menyapa (halo, selamat pagi, terima kasih), balas sapaan dengan ramah dan tawarkan bantuan seputar layanan Cinta Laundry. "
-        "3. Jangan pernah menampilkan tag mentah '[TEBAKAN]' ke pelanggan; jika informasi bertanda sementara, sampaikan secara natural bahwa harga/kebijakan tersebut bersifat estimasi dan dapat dikonfirmasi ke admin WhatsApp 0823-1807-2723. "
-        "4. Jika pelanggan menanyakan layanan yang belum tersedia harganya (seperti kaos, kebaya/dress, bedcover, selimut, sprei, handuk, karpet, gorden, sepatu, tas, boneka, seragam kerja/lab) atau informasi tidak ada di konteks, "
-        "jawab dengan sopan bahwa tarif/informasi layanan tersebut belum tersedia dan arahkan ke admin WhatsApp 0823-1807-2723, lalu akhiri jawaban dengan kata kunci [ESCALATE]. "
-        "5. Tolak dengan sopan jika pertanyaan di luar topik laundry.\n\n"
-        f"KONTEKS:\n{context_text}"
-    )
-
-    response = client.models.generate_content(
-        model="gemini-3.5-flash-lite",
-        contents=message,
-        config=types.GenerateContentConfig(
-            system_instruction=system_instruction,
-            temperature=0.2
+    try:
+        query_vec = _run_with_timeout(get_embeddings, [message])
+        results = collection.query(query_embeddings=query_vec, n_results=3)
+        context_docs = results["documents"][0] if results["documents"] else []
+        context_text = "\n\n".join(context_docs)
+        reply_text = _run_with_timeout(_call_gemini_rag, message, context_text)
+    except FuturesTimeoutError:
+        logger.warning("Timeout saat memanggil Gemini API pada /chat")
+        return (
+            "Maaf Kak, asisten AI sedang merespons agak lambat. Silakan coba lagi sebentar lagi atau hubungi admin WhatsApp 0823-1807-2723 ya Kak.",
+            "escalate_admin"
         )
-    )
+    except Exception as exc:
+        err_msg = str(exc).lower()
+        logger.warning("Kegagalan layanan Gemini API pada /chat: %s", exc)
+        if any(k in err_msg for k in ["429", "resource_exhausted", "quota", "rate limit"]):
+            return (
+                "Maaf Kak, batas kuota layanan asisten AI sedang penuh sementara. Untuk respons cepat, silakan langsung hubungi admin Cinta Laundry di WhatsApp 0823-1807-2723 ya Kak.",
+                "escalate_admin"
+            )
+        return (
+            "Maaf Kak, asisten AI sedang mengalami gangguan sementara. Silakan hubungi admin Cinta Laundry di WhatsApp 0823-1807-2723 agar tetap terbantu ya Kak.",
+            "escalate_admin"
+        )
 
-    reply_text = response.text.strip()
     if "[ESCALATE]" in reply_text:
         clean_reply = reply_text.replace("[ESCALATE]", "").strip()
         return clean_reply, "escalate_admin"
