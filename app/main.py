@@ -17,6 +17,7 @@ from app.schemas import (
 from app.services.rag_service import index_knowledge_base, generate_rag_reply
 from app.services.ml_service import predict_intent, predict_completion_hours
 from app.services.notif_service import generate_pickup_notification
+from app.services.guardrail_service import evaluate_guardrail
 
 load_dotenv()
 logging.basicConfig(level=logging.INFO)
@@ -42,7 +43,7 @@ app = FastAPI(
         "chatbot RAG berbasis `data/kb.json`, prediksi durasi pengerjaan cucian, dan generator notifikasi WhatsApp.\n\n"
         "**Cara mencoba di Swagger UI:** Klik tombol **Authorize** di kanan atas, masukkan nilai `SERVICE_API_KEY` pada header `X-API-Key`, lalu pilih endpoint yang ingin diuji."
     ),
-    version="1.1.0",
+    version="1.2.0",
     openapi_tags=tags_metadata,
     docs_url="/docs",
     redoc_url="/redoc",
@@ -74,19 +75,37 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# 2. Autentikasi X-API-Key untuk endpoint AI
+# 2. Autentikasi & RBAC Service Account via X-API-Key
 API_KEY_NAME = "X-API-Key"
 api_key_header = APIKeyHeader(name=API_KEY_NAME, auto_error=False)
 
 
-def verify_api_key(api_key: str = Security(api_key_header)):
-    expected_key = os.getenv("SERVICE_API_KEY")
-    if not expected_key:
+def get_service_account_role(api_key: str = Security(api_key_header)) -> str:
+    core_key = os.getenv("SERVICE_API_KEY")
+    readonly_key = os.getenv("READONLY_API_KEY")
+
+    if not core_key:
         logger.error("SERVICE_API_KEY belum dikonfigurasi; menolak request")
         raise HTTPException(status_code=503, detail="Layanan belum dikonfigurasi.")
-    if api_key != expected_key:
+
+    if not api_key:
         raise HTTPException(status_code=401, detail="Unauthorized: Invalid or missing X-API-Key")
-    return api_key
+
+    if api_key == core_key:
+        return "backend_core"
+    if readonly_key and api_key == readonly_key:
+        return "internal_readonly"
+
+    raise HTTPException(status_code=401, detail="Unauthorized: Invalid or missing X-API-Key")
+
+
+def require_backend_core(role: str = Depends(get_service_account_role)) -> str:
+    if role != "backend_core":
+        raise HTTPException(
+            status_code=403,
+            detail="Forbidden: Service account role 'internal_readonly' tidak memiliki izin mengakses endpoint ini."
+        )
+    return role
 
 
 @app.get("/", include_in_schema=False)
@@ -102,19 +121,29 @@ def health_check():
 @app.post(
     "/chat",
     response_model=ChatResponse,
-    dependencies=[Depends(verify_api_key)],
+    dependencies=[Depends(require_backend_core)],
     tags=["Chatbot & Intent"],
     summary="Klasifikasi intent & balas pesan pelanggan via RAG",
     responses={
         401: {"description": "Header X-API-Key kosong atau tidak valid"},
+        403: {"description": "Role service account tidak memiliki izin"},
         422: {"description": "Input pesan kosong atau melebihi 500 karakter"},
         503: {"description": "SERVICE_API_KEY belum dikonfigurasi di server"},
     },
 )
 def chat_endpoint(payload: ChatRequest):
     try:
-        intent, confidence = predict_intent(payload.message)
-        answer, action = generate_rag_reply(payload.message, intent, confidence)
+        is_allowed, sanitized_message, rejection_reply = evaluate_guardrail(payload.message)
+        if not is_allowed:
+            return ChatResponse(
+                intent="out_of_scope",
+                confidence=1.0,
+                action="reject_out_of_scope",
+                answer=rejection_reply,
+            )
+
+        intent, confidence = predict_intent(sanitized_message)
+        answer, action = generate_rag_reply(sanitized_message, intent, confidence)
         return ChatResponse(
             intent=intent,
             confidence=confidence,
@@ -129,11 +158,12 @@ def chat_endpoint(payload: ChatRequest):
 @app.post(
     "/predict-time",
     response_model=PredictTimeResponse,
-    dependencies=[Depends(verify_api_key)],
+    dependencies=[Depends(require_backend_core)],
     tags=["Prediksi & Notifikasi"],
     summary="Prediksi estimasi waktu selesai cucian",
     responses={
         401: {"description": "Header X-API-Key kosong atau tidak valid"},
+        403: {"description": "Role service account tidak memiliki izin"},
         422: {"description": "Input layanan atau angka berat/antrean tidak valid"},
         503: {"description": "SERVICE_API_KEY belum dikonfigurasi di server"},
     },
@@ -156,11 +186,12 @@ def predict_time_endpoint(payload: PredictTimeRequest):
 @app.post(
     "/generate-notification",
     response_model=NotificationResponse,
-    dependencies=[Depends(verify_api_key)],
+    dependencies=[Depends(require_backend_core)],
     tags=["Prediksi & Notifikasi"],
     summary="Buat draf pesan WhatsApp notifikasi cucian selesai",
     responses={
         401: {"description": "Header X-API-Key kosong atau tidak valid"},
+        403: {"description": "Role service account tidak memiliki izin"},
         422: {"description": "Data pesanan tidak lengkap atau tipe data salah"},
         503: {"description": "SERVICE_API_KEY belum dikonfigurasi di server"},
     },
