@@ -18,7 +18,11 @@ def embed_texts(texts: list[str], timeout: int = 60) -> list[list[float]]:
     request = urllib.request.Request(
         f"{base_url}/embeddings",
         data=json.dumps({"model": model, "input": texts}).encode(),
-        headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+            "User-Agent": "cinta-laundry-ai/1.0",
+        },
         method="POST",
     )
     with urllib.request.urlopen(request, timeout=timeout) as response:

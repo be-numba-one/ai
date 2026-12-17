@@ -26,7 +26,11 @@ def generate(system_instruction: str, user_content: str, temperature: float = 0.
     request = urllib.request.Request(
         f"{base_url}/chat/completions",
         data=json.dumps(payload).encode(),
-        headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+            "User-Agent": "cinta-laundry-ai/1.0",
+        },
         method="POST",
     )
     with urllib.request.urlopen(request, timeout=timeout) as response:
