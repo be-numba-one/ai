@@ -20,7 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      GEMINI_API_KEY: dummy-gemini-key
+      EMBEDDING_API_KEY: dummy-embedding-key
+      LLM_API_KEY: dummy-llm-key
       SERVICE_API_KEY: test-service-key
     steps:
       - uses: actions/checkout@v7
@@ -59,7 +60,8 @@ jobs:
         run: |
           docker run -d --name cinta-ci \
             -e SERVICE_API_KEY=test-service-key \
-            -e GEMINI_API_KEY=dummy-gemini-key \
+            -e EMBEDDING_API_KEY=dummy-embedding-key \
+            -e LLM_API_KEY=dummy-llm-key \
             -p 127.0.0.1:18000:8000 \
             cinta-laundry-ai:ci
           for i in $(seq 1 30); do

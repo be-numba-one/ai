@@ -1,7 +1,7 @@
 # Cinta Laundry AI Service
 
 Layanan backend AI berbasis FastAPI untuk **Cinta Laundry** (Capstone A26-CS199), mencakup:
-- `POST /chat`: Chatbot Customer Service berbasis RAG (ChromaDB + Gemini) & klasifikasi intent.
+- `POST /chat`: Chatbot Customer Service berbasis RAG (ChromaDB + BGE-M3 untuk retrieval, GPT Luna 6 untuk jawaban) & klasifikasi intent.
 - `POST /predict-time`: Estimasi durasi penyelesaian pesanan laundry.
 - `POST /generate-notification`: Generator draf pesan notifikasi WhatsApp otomatis.
 - `GET /health`: Health check.
@@ -10,7 +10,7 @@ Semua endpoint AI wajib header `X-API-Key` yang sama dengan `SERVICE_API_KEY` di
 
 ## Cara Menjalankan Lokal
 
-1. Salin `.env.example` menjadi `.env` lalu isi `GEMINI_API_KEY` (dari Google AI Studio) dan `SERVICE_API_KEY` (generate sendiri, mis. `openssl rand -hex 32`).
+1. Salin `.env.example` menjadi `.env` lalu isi `SERVICE_API_KEY` (generate sendiri, mis. `openssl rand -hex 32`), `LLM_API_KEY` (untuk GPT Luna 6), dan `EMBEDDING_API_KEY` (untuk BGE-M3).
 2. Aktifkan virtual environment & install dependensi:
    ```bash
    python -m venv venv

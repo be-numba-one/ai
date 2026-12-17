@@ -1,21 +1,20 @@
 import logging
 import os
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError
-from google import genai
-from google.genai import types
+
+from app.services.llm_service import generate as generate_llm
 
 logger = logging.getLogger(__name__)
 AI_TIMEOUT_SECONDS = int(os.getenv("AI_TIMEOUT_SECONDS", "15"))
 
+SYSTEM_INSTRUCTION = (
+    "Kamu adalah asisten UMKM Cinta Laundry yang menulis pesan WhatsApp "
+    "singkat, ramah, dan siap kirim untuk pelanggan."
+)
 
-def _call_gemini_notification(prompt: str) -> str:
-    client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
-    response = client.models.generate_content(
-        model="gemini-3.5-flash-lite",
-        contents=prompt,
-        config=types.GenerateContentConfig(temperature=0.5)
-    )
-    return response.text.strip()
+
+def _call_llm_notification(prompt: str) -> str:
+    return generate_llm(SYSTEM_INSTRUCTION, prompt, temperature=0.5)
 
 
 def generate_pickup_notification(customer_name: str, order_id: str, service: str, total_price: int | None) -> str:
@@ -37,11 +36,11 @@ def generate_pickup_notification(customer_name: str, order_id: str, service: str
     )
 
     executor = ThreadPoolExecutor(max_workers=1)
-    future = executor.submit(_call_gemini_notification, prompt)
+    future = executor.submit(_call_llm_notification, prompt)
     try:
         return future.result(timeout=AI_TIMEOUT_SECONDS)
     except (FuturesTimeoutError, Exception) as exc:
-        logger.warning("Gemini gagal/timeout di /generate-notification, menggunakan template fallback: %s", exc)
+        logger.warning("LLM gagal/timeout di /generate-notification, menggunakan template fallback: %s", exc)
         return fallback_msg
     finally:
         executor.shutdown(wait=False, cancel_futures=True)

@@ -4,7 +4,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 os.environ.setdefault("SERVICE_API_KEY", "test-service-key")
-os.environ.setdefault("GEMINI_API_KEY", "dummy-gemini-key")
+os.environ.setdefault("EMBEDDING_API_KEY", "dummy-embedding-key")
+os.environ.setdefault("LLM_API_KEY", "dummy-llm-key")
 
 from app.main import app
 
@@ -117,7 +118,7 @@ def test_chat_gemini_timeout_graceful():
 
 
 def test_generate_notification_fallback_on_ai_error():
-    with patch("app.services.notif_service._call_gemini_notification", side_effect=Exception("429 quota exceeded")):
+    with patch("app.services.notif_service._call_llm_notification", side_effect=Exception("429 quota exceeded")):
         res = client.post(
             "/generate-notification",
             json={

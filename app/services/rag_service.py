@@ -4,8 +4,9 @@ import os
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError
 from pathlib import Path
 import chromadb
-from google import genai
-from google.genai import types
+
+from app.services.embedding_service import embed_texts
+from app.services.llm_service import generate as generate_llm
 
 logger = logging.getLogger(__name__)
 
@@ -15,7 +16,7 @@ AI_TIMEOUT_SECONDS = int(os.getenv("AI_TIMEOUT_SECONDS", "15"))
 
 chroma_client = chromadb.PersistentClient(path=os.getenv("CHROMA_DIR", str(BASE_DIR / "chroma_db")))
 collection = chroma_client.get_or_create_collection(
-    name="cinta_laundry_kb",
+    name=os.getenv("CHROMA_COLLECTION", "cinta_laundry_kb_v2"),
     embedding_function=None
 )
 
@@ -30,16 +31,10 @@ def _run_with_timeout(fn, *args, timeout: int = AI_TIMEOUT_SECONDS):
 
 
 def get_embeddings(texts: list[str]) -> list[list[float]]:
-    client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
-    response = client.models.embed_content(
-        model="gemini-embedding-001",
-        contents=texts,
-    )
-    return [emb.values for emb in response.embeddings]
+    return embed_texts(texts)
 
 
-def _call_gemini_rag(message: str, context_text: str) -> str:
-    client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
+def _call_llm_rag(message: str, context_text: str) -> str:
     system_instruction = (
         "Kamu adalah asisten customer service ramah untuk UMKM 'Cinta Laundry'. "
         "Jawab pertanyaan pelanggan HANYA berdasarkan KONTEKS berikut. "
@@ -53,15 +48,7 @@ def _call_gemini_rag(message: str, context_text: str) -> str:
         f"KONTEKS:\n{context_text}"
     )
 
-    response = client.models.generate_content(
-        model="gemini-3.5-flash-lite",
-        contents=message,
-        config=types.GenerateContentConfig(
-            system_instruction=system_instruction,
-            temperature=0.2
-        )
-    )
-    return response.text.strip()
+    return generate_llm(system_instruction, message, temperature=0.2)
 
 
 def _build_kb_chunks(kb: dict) -> list[str]:
@@ -137,8 +124,8 @@ def _build_kb_chunks(kb: dict) -> list[str]:
 
 def index_knowledge_base() -> None:
     """Mengindeks ulang data/kb.json ke ChromaDB saat server menyala."""
-    api_key = os.getenv("GEMINI_API_KEY", "")
-    if not api_key or api_key == "dummy-gemini-key":
+    api_key = os.getenv("EMBEDDING_API_KEY", "")
+    if not api_key or api_key.startswith("dummy"):
         return
 
     if not os.path.exists(KB_PATH):
@@ -181,16 +168,16 @@ def generate_rag_reply(message: str, intent: str, confidence: float) -> tuple[st
         results = collection.query(query_embeddings=query_vec, n_results=3)
         context_docs = results["documents"][0] if results["documents"] else []
         context_text = "\n\n".join(context_docs)
-        reply_text = _run_with_timeout(_call_gemini_rag, message, context_text)
+        reply_text = _run_with_timeout(_call_llm_rag, message, context_text)
     except FuturesTimeoutError:
-        logger.warning("Timeout saat memanggil Gemini API pada /chat")
+        logger.warning("Timeout saat memanggil LLM API pada /chat")
         return (
             "Maaf Kak, asisten AI sedang merespons agak lambat. Silakan coba lagi sebentar lagi atau hubungi admin WhatsApp 0823-1807-2723 ya Kak.",
             "escalate_admin"
         )
     except Exception as exc:
         err_msg = str(exc).lower()
-        logger.warning("Kegagalan layanan Gemini API pada /chat: %s", exc)
+        logger.warning("Kegagalan layanan LLM API pada /chat: %s", exc)
         if any(k in err_msg for k in ["429", "resource_exhausted", "quota", "rate limit"]):
             return (
                 "Maaf Kak, batas kuota layanan asisten AI sedang penuh sementara. Untuk respons cepat, silakan langsung hubungi admin Cinta Laundry di WhatsApp 0823-1807-2723 ya Kak.",
